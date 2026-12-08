@@ -10,6 +10,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Buscar el proyecto
+        run: |
+          buscar() { find . -name settings.gradle.kts -not -path './.git/*' | head -1; }
+          if [ -z "$(buscar)" ]; then
+            Z=$(find . -maxdepth 3 -name '*.zip' -not -path './.git/*' | head -1)
+            if [ -n "$Z" ]; then
+              echo "Descomprimiendo $Z"
+              unzip -q -o "$Z" -d _proyecto
+            fi
+          fi
+          S=$(buscar)
+          if [ -z "$S" ]; then
+            echo "::error::No encuentro settings.gradle.kts en el repositorio"
+            find . -not -path './.git*' | head -80
+            exit 1
+          fi
+          echo "PROYECTO=$(dirname "$S")" >> "$GITHUB_ENV"
+          echo "Proyecto en: $(dirname "$S")"
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -20,9 +39,10 @@ jobs:
           gradle-version: "8.11.1"
 
       - name: Compilar APK debug
+        working-directory: ${{ env.PROYECTO }}
         run: gradle assembleDebug --no-daemon --stacktrace
 
       - uses: actions/upload-artifact@v4
         with:
           name: PSXtract-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: ${{ env.PROYECTO }}/app/build/outputs/apk/debug/*.apk
